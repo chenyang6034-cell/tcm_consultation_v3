@@ -1,7 +1,8 @@
 // ==================== 常量定义 ====================
 
 export const DEFAULT_SETTINGS = {
-  apiUrl: 'http://10.31.70.124:8888',
+  // apiUrl: 'http://10.31.70.124:8888',
+  apiUrl: '',
   darkMode: false,
   autoPlay: true,
   showTimestamp: true

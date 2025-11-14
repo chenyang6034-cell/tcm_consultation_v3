@@ -1,6 +1,22 @@
 {
   "name": "tcm-consultation",
   "version": "0.1.0",
+  "description": "中医智能问诊系统 - Traditional Chinese Medicine AI Consultation System",
+  "author": "chenyang6034-cell",
+  "license": "MIT",
+  "homepage": "https://github.com/chenyang6034-cell/tcm-consultation",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chenyang6034-cell/tcm-consultation.git"
+  },
+  "keywords": [
+    "tcm",
+    "traditional-chinese-medicine",
+    "ai-consultation",
+    "healthcare",
+    "react",
+    "voice-interaction"
+  ],
   "private": true,
   "dependencies": {
     "@testing-library/dom": "^10.4.1",
@@ -20,7 +36,10 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "lint": "eslint src --ext .js,.jsx",
+    "format": "prettier --write \"src/**/*.{js,jsx,json,css,md}\"",
+    "analyze": "source-map-explorer 'build/static/js/*.js'"
   },
   "eslintConfig": {
     "extends": [
@@ -39,5 +58,12 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "source-map-explorer": "^2.5.3"
+  },
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
   }
 }

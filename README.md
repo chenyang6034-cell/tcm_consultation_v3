@@ -1,65 +1,126 @@
-# 中医问诊系统 - 网络部署完整指南
+# 中医智能问诊系统
 
-本指南将帮助你在 Windows Nginx 上部署项目，并让局域网或外网的其他设备访问。
+Traditional Chinese Medicine AI Consultation System
 
-## 📋 目录
+## 📖 项目简介
 
-- [前置准备](#前置准备)
-- [Nginx 部署](#nginx-部署)
-- [防火墙配置](#防火墙配置)
-- [局域网访问](#局域网访问)
-- [外网访问](#外网访问)
-- [常见问题](#常见问题)
+中医智能问诊系统是一个基于深度学习的中医辨证论治平台，结合语音交互技术，为用户提供智能化的中医问诊服务。系统通过收集患者症状信息，进行智能分析，生成个性化的诊断报告和调理建议。
 
-## 🔧 前置准备
+### ✨ 核心功能
 
-### 1. 构建项目
+- 🎤 **语音交互**：支持语音录入症状描述，ASR 自动识别
+- 🤖 **智能问诊**：AI 驱动的中医辨证论治系统
+- 📊 **诊断报告**：生成完整的证候分析、治疗原则和生活调理建议
+- 📄 **PDF 导出**：支持导出精美的诊断报告 PDF 文档
+- 🌓 **深色模式**：支持明暗主题切换
+- 📱 **响应式设计**：适配桌面端和移动端
+
+## 🛠️ 技术栈
+
+- **前端框架**：React 19.2.0
+- **UI 组件**：Lucide React (图标库)
+- **PDF 生成**：jsPDF + jsPDF-AutoTable
+- **样式**：原生 CSS (Glassmorphism 风格)
+- **反向代理**：Nginx
+- **部署**：HTTPS + SSL
+
+## 📦 项目结构
+
+```
+tcm-consultation/
+├── public/
+│   ├── index.html
+│   ├── bit.png                    # Logo 图片
+│   └── fonts/
+│       └── SourceHanSansCN-Normal.ttf  # 中文字体
+├── src/
+│   ├── components/
+│   │   ├── Landing.jsx            # 欢迎页
+│   │   ├── Chat.jsx               # 聊天界面
+│   │   ├── Diagnosis.jsx          # 诊断面板
+│   │   └── Settings.jsx           # 设置弹窗
+│   ├── hooks/
+│   │   ├── useApp.js              # 应用主逻辑
+│   │   └── useAudio.js            # 音频录制/播放
+│   ├── services/
+│   │   └── api.js                 # API 服务
+│   ├── App.jsx                    # 根组件
+│   ├── index.js                   # 入口文件
+│   ├── styles.css                 # 全局样式
+│   └── utils.js                   # 工具函数
+├── package.json
+└── README.md
+```
+
+## 🚀 快速开始
+
+### 前置要求
+
+- Node.js >= 14.0.0
+- npm >= 6.0.0
+- Nginx (用于生产环境部署)
+- 后端 API 服务已启动
+
+### 1. 克隆项目
 
 ```bash
-# 在项目目录下执行
+git clone https://github.com/chenyang6034-cell/tcm-consultation.git
+cd tcm-consultation
+```
+
+### 2. 安装依赖
+
+```bash
+npm install
+```
+
+### 3. 配置 API 地址
+
+编辑 `src/utils.js` 文件：
+
+```javascript
+export const DEFAULT_SETTINGS = {
+  apiUrl: '',  // 生产环境使用空字符串（通过 Nginx 反向代理）
+  // apiUrl: 'http://localhost:8888',  // 开发环境可指定后端地址
+  darkMode: false,
+  autoPlay: true,
+  showTimestamp: true
+};
+```
+
+### 4. 准备字体文件
+
+将中文字体文件 `SourceHanSansCN-Normal.ttf` 放置到 `public/fonts/` 目录，用于 PDF 导出功能。
+
+### 5. 开发模式运行
+
+```bash
+npm start
+```
+
+项目将在 `http://localhost:3000` 启动。
+
+### 6. 生产环境构建
+
+```bash
 npm run build
 ```
 
-构建完成后会生成 `build` 文件夹。
+构建产物将生成在 `build/` 目录。
 
-### 2. 下载 Nginx
+## 🌐 生产环境部署
 
-1. 访问 http://nginx.org/en/download.html
-2. 下载稳定版（如 `nginx-1.24.0.zip`）
-3. 解压到 `C:\nginx`
+### 使用 Nginx 反向代理部署
 
-### 3. 查看本机 IP 地址
+#### 1. 构建项目
 
 ```bash
-# 打开 CMD 或 PowerShell，执行：
-ipconfig
-
-# 找到"以太网适配器"或"无线局域网适配器"下的 IPv4 地址
-# 例如：192.168.1.100
+npm run build
 ```
 
-记录下这个 IP 地址，稍后会用到。
+#### 2. 配置 Nginx
 
-## 🚀 Nginx 部署
-
-### 步骤 1：复制构建文件
-
-将 `build` 文件夹内的所有文件复制到 `C:\nginx\html\`
-
-```
-C:\nginx\html\
-├── static/
-│   ├── css/
-│   ├── js/
-│   └── media/
-├── index.html
-├── favicon.ico
-└── manifest.json
-```
-
-### 步骤 2：配置 Nginx
-
-编辑 `C:\nginx\conf\nginx.conf`：
+创建或编辑 `nginx.conf`：
 
 ```nginx
 worker_processes  1;
@@ -71,11 +132,10 @@ events {
 http {
     include       mime.types;
     default_type  application/octet-stream;
-
     sendfile        on;
     keepalive_timeout  65;
 
-    # Gzip 压缩
+    # 启用 gzip 压缩
     gzip  on;
     gzip_vary on;
     gzip_min_length 1024;
@@ -84,22 +144,20 @@ http {
                application/javascript application/json;
 
     server {
-        # 监听 80 端口（可以改成其他端口，如 8080）
-        listen       80;
-        
-        # 允许所有 IP 访问
-        server_name  _;
-        
-        # 网站根目录
-        root   html;
+        listen       8668 ssl;
+        server_name  10.31.70.124;  # 修改为你的服务器 IP
+
+        # SSL 证书配置
+        ssl_certificate      /path/to/ssl/fullchain.pem;
+        ssl_certificate_key  /path/to/ssl/privkey.pem;
+
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers HIGH:!aNULL:!MD5;
+
+        # 前端静态文件目录
+        root   /path/to/build;  # 修改为 build 目录路径
         index  index.html;
-
-        # 字符集
         charset utf-8;
-
-        # 日志
-        access_log  logs/access.log;
-        error_log   logs/error.log;
 
         # 静态文件缓存
         location ~* \.(jpg|jpeg|png|gif|ico|css|js|svg|woff|woff2|ttf|eot)$ {
@@ -112,14 +170,9 @@ http {
             try_files $uri $uri/ /index.html;
         }
 
-        # API 代理（根据实际情况修改）
+        # 后端 API 反向代理
         location /api/ {
-            # 如果后端在本机
-            proxy_pass http://localhost:8888;
-            
-            # 如果后端在其他服务器
-            # proxy_pass http://192.168.1.200:8888;
-            
+            proxy_pass http://10.31.70.124:8888;  # 修改为你的后端地址
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection 'upgrade';
@@ -127,8 +180,7 @@ http {
             proxy_cache_bypass $http_upgrade;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            
-            # 超时设置
+            proxy_set_header X-Forwarded-Proto $scheme;
             proxy_connect_timeout 60s;
             proxy_send_timeout 60s;
             proxy_read_timeout 60s;
@@ -142,497 +194,127 @@ http {
 }
 ```
 
-### 步骤 3：测试配置
+#### 3. 复制构建文件
+
+将 `build/` 目录的内容复制到 Nginx 配置中指定的 `root` 目录。
+
+#### 4. 启动 Nginx
 
 ```bash
-# 切换到 Nginx 目录
-cd C:\nginx
-
-# 测试配置文件
-nginx -t
-
-# 应该看到：
-# nginx: the configuration file C:\nginx/conf/nginx.conf syntax is ok
-# nginx: configuration file C:\nginx/conf/nginx.conf test is successful
-```
-
-### 步骤 4：启动 Nginx
-
-```bash
-# 方式一：命令行启动
-start nginx
-
-# 方式二：直接运行
+# Windows
 nginx.exe
+nginx.exe -s reload  # 重新加载配置
 
-# 检查是否启动成功
-tasklist | findstr nginx
+# Linux/Mac
+sudo nginx
+sudo nginx -s reload
 ```
 
-如果看到两个 nginx.exe 进程，说明启动成功。
+#### 5. 访问应用
 
-## 🔥 防火墙配置
+打开浏览器访问：`https://your-server-ip:8668`
 
-### Windows 防火墙配置（必须）
+## 🔧 配置说明
 
-#### 方式一：图形界面配置（推荐）
+### API 端点配置
 
-1. **打开防火墙设置**
-   - 按 `Win + R`，输入 `wf.msc`，回车
-   - 或者：控制面板 → Windows Defender 防火墙 → 高级设置
+在 `src/utils.js` 中定义了 API 端点：
 
-2. **创建入站规则**
-   - 点击左侧"入站规则"
-   - 点击右侧"新建规则"
-   - 选择"端口" → 下一步
-   - 选择"TCP"，输入端口号 `80`（或你配置的端口）→ 下一步
-   - 选择"允许连接" → 下一步
-   - 勾选"域"、"专用"、"公用" → 下一步
-   - 名称输入：`Nginx HTTP` → 完成
-
-3. **验证规则**
-   - 在入站规则列表中找到刚创建的规则
-   - 确保状态为"已启用"
-
-#### 方式二：命令行配置
-
-以管理员身份运行 PowerShell：
-
-```powershell
-# 添加防火墙规则（允许 80 端口）
-netsh advfirewall firewall add rule name="Nginx HTTP" dir=in action=allow protocol=TCP localport=80
-
-# 如果使用其他端口，如 8080
-netsh advfirewall firewall add rule name="Nginx Custom Port" dir=in action=allow protocol=TCP localport=8080
-
-# 查看规则
-netsh advfirewall firewall show rule name="Nginx HTTP"
-
-# 删除规则（如果需要）
-netsh advfirewall firewall delete rule name="Nginx HTTP"
+```javascript
+export const API_ENDPOINTS = {
+  START: '/api/v2/conversation/start',      // 开始问诊
+  PROCESS: '/api/v2/conversation/process',  // 继续对话
+  DIAGNOSIS: '/api/v2/conversation/diagnosis' // 获取诊断
+};
 ```
 
-### 第三方防火墙
+### 设置选项
 
-如果安装了第三方防火墙软件（如 360、火绒等），需要：
+系统支持以下设置（可在界面右上角设置按钮中调整）：
 
-1. 打开防火墙软件
-2. 找到"允许应用访问网络"或类似选项
-3. 添加 `C:\nginx\nginx.exe`
-4. 允许其访问网络
+- **服务器地址**：后端 API 地址（生产环境建议留空）
+- **暗夜模式**：切换明暗主题
+- **自动播放**：医生回复语音是否自动播放
+- **显示时间戳**：是否显示消息时间
 
-## 🌐 局域网访问
+## 📝 开发说明
 
-### 1. 确认 IP 地址
+### 添加新功能
 
-```bash
-ipconfig
+1. 在 `src/components/` 中创建新组件
+2. 在 `src/hooks/` 中添加自定义 Hook
+3. 更新 `App.jsx` 引入新组件
+
+### 样式修改
+
+全局样式在 `src/styles.css` 中，使用 CSS 变量方便主题切换：
+
+```css
+:root {
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  /* ... 更多颜色变量 */
+}
+
+.dark {
+  --bg-primary: #111827;
+  --text-primary: #ffffff;
+  /* ... 暗色主题变量 */
+}
 ```
 
-假设你的 IP 是 `192.168.1.100`
+### API 调用
 
-### 2. 本机测试
+使用 `APIService` 类进行 API 调用：
 
-在部署 Nginx 的电脑上，打开浏览器访问：
+```javascript
+import APIService from './services/api';
 
-```
-http://localhost
-或
-http://127.0.0.1
-或
-http://192.168.1.100
-```
-
-都应该能看到网站。
-
-### 3. 局域网其他设备访问
-
-在同一局域网内的其他设备（手机、平板、其他电脑）：
-
-1. 连接到同一 WiFi 或局域网
-2. 打开浏览器，访问：`http://192.168.1.100`
-
-**支持的设备：**
-- ✅ 手机（iOS/Android）
-- ✅ 平板
-- ✅ 其他 Windows 电脑
-- ✅ Mac 电脑
-- ✅ Linux 电脑
-
-### 4. 测试步骤
-
-```bash
-# 在其他设备上测试连通性
-# Windows/Mac/Linux:
-ping 192.168.1.100
-
-# 如果能 ping 通但无法访问网站，检查防火墙设置
-```
-
-### 5. 常见网段
-
-根据你的路由器配置，IP 地址可能是：
-- `192.168.0.x`（如 192.168.0.100）
-- `192.168.1.x`（如 192.168.1.100）
-- `192.168.2.x`（如 192.168.2.100）
-- `10.0.0.x`（如 10.0.0.100）
-
-## 🌍 外网访问（可选）
-
-如果需要从外网（非局域网）访问，有以下几种方案：
-
-### 方案一：端口映射（推荐）
-
-#### 1. 获取公网 IP
-
-```bash
-# 访问以下任一网站查看公网 IP
-http://www.ip.cn
-http://ip.cip.cc
-http://myip.ipip.net
-```
-
-记录下公网 IP，例如：`123.45.67.89`
-
-#### 2. 路由器端口映射
-
-1. **登录路由器管理界面**
-   - 浏览器访问路由器地址（常见：192.168.1.1 或 192.168.0.1）
-   - 输入管理员账号密码
-
-2. **找到端口映射/端口转发功能**
-   - 不同品牌路由器名称可能不同：
-     - 端口映射
-     - 端口转发
-     - 虚拟服务器
-     - NAT 转发
-
-3. **添加映射规则**
-   ```
-   服务名称：Nginx
-   外部端口：80（或其他端口，如 8080）
-   内部 IP：192.168.1.100（你的电脑 IP）
-   内部端口：80
-   协议：TCP
-   状态：启用
-   ```
-
-4. **保存并重启路由器**
-
-#### 3. 外网访问
-
-在外网设备上访问：`http://123.45.67.89:80`
-
-**注意事项：**
-- 如果运营商分配的是内网 IP（如移动宽带），此方案无法使用
-- 某些运营商会封禁 80 端口，建议使用其他端口（如 8080、8888）
-- 公网 IP 可能会变化，可以考虑使用 DDNS
-
-### 方案二：内网穿透（简单但有限制）
-
-使用内网穿透工具，无需公网 IP：
-
-#### 使用 Ngrok（国外）
-
-1. **注册并下载**
-   - 访问 https://ngrok.com
-   - 注册账号并下载客户端
-
-2. **启动穿透**
-   ```bash
-   # 解压 ngrok 到任意目录
-   # 绑定账号（从网站获取 token）
-   ngrok authtoken YOUR_TOKEN
-   
-   # 穿透 80 端口
-   ngrok http 80
-   ```
-
-3. **获取公网地址**
-   - 终端会显示公网地址，如：`https://abc123.ngrok.io`
-   - 使用此地址即可从外网访问
-
-**限制：**
-- 免费版有流量限制
-- 域名会变化
-- 速度可能较慢
-
-#### 使用 FRP（国内）
-
-更适合国内使用，需要自己的云服务器。
-
-### 方案三：云服务器部署（最稳定）
-
-将项目部署到云服务器（阿里云、腾讯云等），获得固定公网 IP。
-
-## 🎯 完整验证流程
-
-### 1. 本机验证
-
-```bash
-# 启动 Nginx
-cd C:\nginx
-start nginx
-
-# 浏览器访问
-http://localhost
-```
-
-✅ 能访问 → 继续下一步
-❌ 不能访问 → 检查 Nginx 配置和启动状态
-
-### 2. 局域网验证
-
-```bash
-# 查看本机 IP
-ipconfig
-
-# 其他设备访问
-http://你的IP地址
-```
-
-✅ 能访问 → 继续下一步
-❌ 不能访问 → 检查防火墙设置
-
-### 3. 外网验证（如果需要）
-
-```bash
-# 配置端口映射后
-http://你的公网IP:端口
+const apiService = new APIService('https://api.example.com');
+const result = await apiService.startConversation(audioBlob);
 ```
 
 ## 🐛 常见问题
 
-### 1. 局域网无法访问
+### 1. 混合内容错误
 
-**检查清单：**
+**问题**：页面是 HTTPS，但 API 是 HTTP，导致请求被阻止。
 
-```bash
-# ① 检查 Nginx 是否运行
-tasklist | findstr nginx
+**解决**：使用 Nginx 反向代理，将 `apiUrl` 设置为空字符串。
 
-# ② 检查本机能否访问
-浏览器打开：http://localhost
+### 2. 麦克风权限被拒绝
 
-# ③ 检查防火墙
-wf.msc → 入站规则 → 查找 Nginx 规则
+**问题**：无法录音，提示权限错误。
 
-# ④ 检查 IP 地址是否正确
-ipconfig
+**解决**：确保浏览器允许麦克风权限，HTTPS 环境下更容易获得权限。
 
-# ⑤ 测试网络连通性
-ping 你的IP地址
-```
+### 3. PDF 导出中文乱码
 
-### 2. 显示 403 Forbidden
+**问题**：导出的 PDF 中文显示为方块。
 
-**原因：** Nginx 没有权限访问文件
+**解决**：确保 `public/fonts/SourceHanSansCN-Normal.ttf` 文件存在且路径正确。
 
-**解决：**
-```nginx
-# 在 nginx.conf 顶部添加（去掉注释）
-user  nobody;
-```
+### 4. 跨域问题
 
-或者检查文件权限。
+**问题**：开发环境下 API 请求被 CORS 策略阻止。
 
-### 3. 刷新后 404
+**解决**：
+- 方案1：后端配置 CORS 允许前端域名
+- 方案2：使用 Nginx 反向代理（推荐）
 
-**原因：** 没有配置 SPA 路由
+## 📄 License
 
-**解决：**
-```nginx
-location / {
-    try_files $uri $uri/ /index.html;
-}
-```
+MIT License
 
-### 4. 端口被占用
+## 👤 作者
 
-**检查：**
-```bash
-netstat -ano | findstr :80
-```
+- GitHub: [@chenyang6034-cell](https://github.com/chenyang6034-cell)
+- Email: 15386816034@163.com
 
-**解决：**
-```bash
-# 结束占用进程
-taskkill /F /PID 进程号
+## 🙏 致谢
 
-# 或修改 Nginx 端口
-listen 8080;  # 改为其他端口
-```
-
-### 5. 防火墙已关闭但仍无法访问
-
-可能是路由器防火墙或 Windows 安全中心的问题。
-
-**检查：**
-```bash
-# 临时关闭防火墙测试（管理员 PowerShell）
-netsh advfirewall set allprofiles state off
-
-# 如果能访问，说明是防火墙问题
-# 记得重新开启防火墙
-netsh advfirewall set allprofiles state on
-```
-
-### 6. API 请求失败
-
-**检查后端配置：**
-```nginx
-location /api/ {
-    # 确保后端地址正确
-    proxy_pass http://正确的后端地址:端口;
-}
-```
-
-**或在前端修改 API 地址：**
-```javascript
-// src/utils.js
-export const DEFAULT_SETTINGS = {
-  apiUrl: 'http://192.168.1.100:8888',  // 改为服务器 IP
-  // ...
-};
-```
-
-### 7. 手机访问很慢
-
-**可能原因：**
-- 路由器 QoS 限制
-- WiFi 信号弱
-- Nginx 未开启 gzip
-
-**优化：**
-```nginx
-# 确保配置了 gzip
-gzip  on;
-gzip_vary on;
-gzip_min_length 1024;
-gzip_types text/plain text/css application/javascript application/json;
-```
-
-## 📊 访问地址汇总
-
-### 本机访问
-```
-http://localhost
-http://127.0.0.1
-http://你的局域网IP
-```
-
-### 局域网访问
-```
-http://192.168.1.100        # 你的实际 IP
-http://192.168.1.100:80     # 指定端口
-http://192.168.1.100:8080   # 自定义端口
-```
-
-### 外网访问
-```
-http://你的公网IP:映射端口
-http://abc123.ngrok.io      # Ngrok
-http://域名:端口             # DDNS
-```
-
-## 🔒 安全建议
-
-### 1. 生产环境建议
-
-```nginx
-# 隐藏 Nginx 版本
-server_tokens off;
-
-# 限制请求方法
-if ($request_method !~ ^(GET|POST|HEAD)$ ) {
-    return 405;
-}
-
-# 限制上传大小
-client_max_body_size 10M;
-
-# 限制请求速率
-limit_req_zone $binary_remote_addr zone=one:10m rate=10r/s;
-limit_req zone=one burst=20;
-```
-
-### 2. 使用 HTTPS（推荐）
-
-```nginx
-server {
-    listen 443 ssl;
-    ssl_certificate     cert/your-cert.crt;
-    ssl_certificate_key cert/your-key.key;
-    # ... 其他配置
-}
-```
-
-### 3. 访问控制
-
-```nginx
-# 只允许特定 IP 访问
-location /admin {
-    allow 192.168.1.0/24;  # 允许局域网
-    deny all;               # 拒绝其他
-}
-```
-
-## 📱 移动设备访问提示
-
-### iOS 设备
-1. 打开 Safari 浏览器
-2. 输入：`http://192.168.1.100`
-3. 可以添加到主屏幕，像 App 一样使用
-
-### Android 设备
-1. 打开 Chrome 浏览器
-2. 输入：`http://192.168.1.100`
-3. 可以添加到主屏幕
-
-### 优化移动体验
-确保响应式设计正常工作，在 `public/index.html` 中添加：
-```html
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-```
-
-## 🎓 完整部署命令总结
-
-```bash
-# 1. 构建项目
-npm run build
-
-# 2. 复制文件到 Nginx
-# 手动复制 build/* 到 C:\nginx\html\
-
-# 3. 测试配置
-cd C:\nginx
-nginx -t
-
-# 4. 启动 Nginx
-start nginx
-
-# 5. 添加防火墙规则（管理员 PowerShell）
-netsh advfirewall firewall add rule name="Nginx HTTP" dir=in action=allow protocol=TCP localport=80
-
-# 6. 查看 IP
-ipconfig
-
-# 7. 检查运行状态
-tasklist | findstr nginx
-
-# 8. 局域网访问
-# 其他设备访问：http://你的IP
-```
-
-## 📞 需要帮助？
-
-如果遇到问题，请提供以下信息：
-1. 错误信息截图
-2. Nginx 错误日志：`C:\nginx\logs\error.log`
-3. 配置文件：`C:\nginx\conf\nginx.conf`
-4. 网络环境：局域网还是外网
-5. 访问设备：Windows/Mac/手机
+感谢所有为中医智能化发展做出贡献的开发者和医疗工作者。
 
 ---
 
-祝部署顺利！🎉
+⚠️ **免责声明**：本系统仅供参考，不能替代专业医疗诊断，请及时到正规中医医院就诊。
