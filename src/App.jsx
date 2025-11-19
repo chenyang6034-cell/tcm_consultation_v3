@@ -4,7 +4,7 @@ import { useApp } from './hooks/useApp';
 import { useAudioRecorder, useAudioPlayer } from './hooks/useAudio';
 import Landing from './components/Landing';
 import Chat from './components/Chat';
-import Diagnosis from './components/Diagnosis';
+import Sidebar from './components/Sidebar';
 import Settings from './components/Settings';
 
 function App() {
@@ -18,12 +18,17 @@ function App() {
     settings,
     showSettings,
     showSidebar,
+    tongueData,
+    tongueImage,
+    isUploading,
     setShowLanding,
     setShowSettings,
     setShowSidebar,
     updateSettings,
     handleStartConversation,
-    handleSendMessage
+    handleSendMessage,
+    handleTongueUpload,
+    clearTongueData
   } = useApp();
 
   // ==================== 音频功能 ====================
@@ -44,7 +49,7 @@ function App() {
 
   // ==================== 事件处理 ====================
   const handleRecord = async () => {
-    stop(); // 停止当前播放
+    stop();
     await startRecording();
   };
 
@@ -64,6 +69,37 @@ function App() {
     play(id, url);
   };
 
+  const handleTongueCapture = (imageBlob) => {
+    console.log('舌诊图片已捕获');
+  };
+
+  // 舌诊上传包装函数 - 处理自动播放
+  const handleTongueUploadWithAutoPlay = async (imageBlob) => {
+    try {
+      console.log('🎯 App: 调用 handleTongueUpload');
+      const result = await handleTongueUpload(imageBlob);
+      console.log('🎯 App: handleTongueUpload 返回:', result);
+      
+      // 如果返回了音频且开启了自动播放，则播放
+      if (result?.shouldAutoPlay && result?.audioUrl) {
+        console.log('🔊 App: 触发自动播放');
+        setTimeout(() => {
+          autoPlay(result.audioUrl);
+        }, 800);
+      } else {
+        console.log('🔇 App: 不播放音频');
+        console.log('  - shouldAutoPlay:', result?.shouldAutoPlay);
+        console.log('  - audioUrl:', result?.audioUrl ? '存在' : '不存在');
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('❌ App: 舌诊上传失败:', error);
+      // 错误已在 handleTongueUpload 中处理
+      throw error;
+    }
+  };
+
   // ==================== 渲染落地页 ====================
   if (showLanding) {
     return <Landing onEnter={() => setShowLanding(false)} />;
@@ -76,11 +112,8 @@ function App() {
       <header className="header">
         <div className="header-content">
           <div className="header-left">
-            {/* <div className="logo-container">
-              <Stethoscope size={24} />
-            </div> */}
             <div className="logo-container">
-              <img src="/bit.png" alt="Logo" style={{width: '49px', height: '49px',objectFit: 'contain'}} />
+              <img src="/bit.png" alt="Logo" style={{width: '49px', height: '49px', objectFit: 'contain'}} />
             </div>
             <div className="header-title-group">
               <h1>中医智能问诊系统</h1>
@@ -129,8 +162,16 @@ function App() {
           onTogglePlay={handleTogglePlay}
         />
 
-        {/* 诊断侧边栏 */}
-        {showSidebar && <Diagnosis diagnosis={diagnosis} />}
+        {/* 侧边栏(包含舌诊和诊断) */}
+        {showSidebar && (
+          <Sidebar
+            diagnosis={diagnosis}
+            tongueData={tongueData}
+            sessionStarted={sessionStarted}
+            onTongueCapture={handleTongueCapture}
+            onTongueUpload={handleTongueUploadWithAutoPlay}
+          />
+        )}
       </main>
 
       {/* 设置弹窗 */}

@@ -1,8 +1,7 @@
 // ==================== 常量定义 ====================
 
 export const DEFAULT_SETTINGS = {
-  // apiUrl: 'http://10.31.70.124:8888',
-  apiUrl: '',
+  apiUrl: 'http://localhost:8888',
   darkMode: false,
   autoPlay: true,
   showTimestamp: true
@@ -18,7 +17,8 @@ export const LANDING_SUBTITLES = [
 export const API_ENDPOINTS = {
   START: '/api/v2/conversation/start',
   PROCESS: '/api/v2/conversation/process',
-  DIAGNOSIS: '/api/v2/conversation/diagnosis'
+  DIAGNOSIS: '/api/v2/conversation/diagnosis',
+  TONGUE_ANALYZE: '/api/tongue/analyze'
 };
 
 // ==================== 格式化函数 ====================
@@ -185,7 +185,9 @@ const checkNewPage = (doc, currentY, requiredHeight, pageHeight, margin, pageWid
   return { yPos: currentY, pageNum };
 };
 
-export const exportDiagnosis = async (diagnosis, patientInfo) => {
+// ==================== 主导出函数 ====================
+
+export const exportDiagnosis = async (diagnosis, patientInfo, tongueData) => {
   try {
     // 动态导入 jsPDF
     const { jsPDF } = await import('jspdf');
@@ -278,16 +280,35 @@ export const exportDiagnosis = async (diagnosis, patientInfo) => {
       }
     };
     
-    // ==================== 患者信息卡片 ====================
+    // ==================== 患者信息卡片（整合舌诊） ====================
     if (patientInfo && Object.keys(patientInfo).length > 0) {
-      // 预计算患者信息需要的高度
+      // 创建一个处理后的患者信息副本
+      const processedPatientInfo = { ...patientInfo };
+      delete processedPatientInfo.tongue_analysis;  // ← 加这一行
+      
+      // 如果有舌诊数据，将其整合到舌象字段中
+      if (tongueData && tongueData.tcm_description) {
+        const tongueDesc = tongueData.tcm_description;
+        
+        // 如果患者信息中已经有舌象，则追加AI分析结果
+        if (processedPatientInfo.tongue) {
+          processedPatientInfo.tongue = `${processedPatientInfo.tongue}（AI分析：${tongueDesc}）`;
+        } else {
+          // 如果没有舌象信息，直接使用AI分析结果
+          processedPatientInfo.tongue = `${tongueDesc}（AI舌诊分析）`;
+        }
+      }
+      
+      // 计算所需高度
       let infoLines = [];
-      Object.entries(patientInfo).forEach(([key, value]) => {
-        const label = FIELD_NAME_MAP[key] || key;
-        const displayValue = value || '未填写';
-        const text = `${label}: ${displayValue}`;
-        const lines = autoSplit(text, contentWidth - 10);
-        infoLines.push(...lines);
+      Object.entries(processedPatientInfo).forEach(([key, value]) => {
+        if (value) {
+          const label = FIELD_NAME_MAP[key] || key;
+          const displayValue = String(value);
+          const text = `${label}: ${displayValue}`;
+          const lines = autoSplit(text, contentWidth - 10);
+          infoLines.push(...lines);
+        }
       });
       
       const infoHeight = Math.max(25, 12 + infoLines.length * 4.5);
@@ -297,6 +318,7 @@ export const exportDiagnosis = async (diagnosis, patientInfo) => {
       yPos = pageCheck.yPos;
       pageNum = pageCheck.pageNum;
       
+      // 绘制患者信息卡片
       doc.setFillColor(239, 246, 255);
       doc.roundedRect(margin, yPos, contentWidth, infoHeight, 3, 3, 'F');
       
@@ -308,20 +330,34 @@ export const exportDiagnosis = async (diagnosis, patientInfo) => {
       doc.setTextColor(55, 65, 81);
       
       let infoYPos = yPos + 14;
-      Object.entries(patientInfo).forEach(([key, value]) => {
-        const label = FIELD_NAME_MAP[key] || key;
-        const displayValue = value || '未填写';
-        const text = `${label}: ${displayValue}`;
-        const lines = autoSplit(text, contentWidth - 10);
-        
-        lines.forEach((line) => {
-          doc.text(line, margin + 5, infoYPos);
-          infoYPos += 4.5;
-        });
+      
+      Object.entries(processedPatientInfo).forEach(([key, value]) => {
+        if (value) {
+          const label = FIELD_NAME_MAP[key] || key;
+          const displayValue = String(value);
+          const text = `${label}: ${displayValue}`;
+          const lines = autoSplit(text, contentWidth - 10);
+          
+          // 如果是舌象字段且包含AI分析，使用特殊颜色标注
+          if (key === 'tongue' && tongueData) {
+            doc.setTextColor(120, 53, 15); // 橙色，表示有AI分析
+          } else {
+            doc.setTextColor(55, 65, 81);
+          }
+          
+          lines.forEach((line) => {
+            doc.text(line, margin + 5, infoYPos);
+            infoYPos += 4.5;
+          });
+          
+          // 恢复默认颜色
+          doc.setTextColor(55, 65, 81);
+        }
       });
       
       yPos += infoHeight + 6;
     } else {
+      // 如果没有患者信息，显示占位
       const infoHeight = 20;
       const pageCheck = checkNewPage(doc, yPos, infoHeight, pageHeight, margin, pageWidth, pageNum);
       yPos = pageCheck.yPos;
@@ -375,88 +411,94 @@ export const exportDiagnosis = async (diagnosis, patientInfo) => {
     }
     
     // ==================== 证候分析 ====================
-    const syndromeText = diagnosis.syndrome_analysis || '暂无';
-    const syndromeLines = autoSplit(syndromeText, contentWidth - 15);
-    const syndromeHeight = Math.max(25, 15 + syndromeLines.length * 4.5);
-    
-    const pageCheck1 = checkNewPage(doc, yPos, syndromeHeight, pageHeight, margin, pageWidth, pageNum);
-    yPos = pageCheck1.yPos;
-    pageNum = pageCheck1.pageNum;
-    
-    doc.setFillColor(240, 253, 250);
-    doc.roundedRect(margin, yPos, contentWidth, syndromeHeight, 3, 3, 'F');
-    
-    doc.setFillColor(20, 184, 166);
-    doc.roundedRect(margin, yPos, 4, syndromeHeight, 2, 2, 'F');
-    
-    doc.setFontSize(11);
-    doc.setTextColor(15, 118, 110);
-    doc.text('证候分析', margin + 8, yPos + 7);
-    
-    doc.setFontSize(8);
-    doc.setTextColor(55, 65, 81);
-    
-    syndromeLines.forEach((line, index) => {
-      doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
-    });
-    
-    yPos += syndromeHeight + 6;
+    if (diagnosis.syndrome_analysis) {
+      const syndromeText = diagnosis.syndrome_analysis;
+      const syndromeLines = autoSplit(syndromeText, contentWidth - 15);
+      const syndromeHeight = Math.max(25, 15 + syndromeLines.length * 4.5);
+      
+      const pageCheck1 = checkNewPage(doc, yPos, syndromeHeight, pageHeight, margin, pageWidth, pageNum);
+      yPos = pageCheck1.yPos;
+      pageNum = pageCheck1.pageNum;
+      
+      doc.setFillColor(240, 253, 250);
+      doc.roundedRect(margin, yPos, contentWidth, syndromeHeight, 3, 3, 'F');
+      
+      doc.setFillColor(20, 184, 166);
+      doc.roundedRect(margin, yPos, 4, syndromeHeight, 2, 2, 'F');
+      
+      doc.setFontSize(11);
+      doc.setTextColor(15, 118, 110);
+      doc.text('证候分析', margin + 8, yPos + 7);
+      
+      doc.setFontSize(8);
+      doc.setTextColor(55, 65, 81);
+      
+      syndromeLines.forEach((line, index) => {
+        doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
+      });
+      
+      yPos += syndromeHeight + 6;
+    }
     
     // ==================== 治疗原则 ====================
-    const treatmentText = diagnosis.treatment_principle || '暂无';
-    const treatmentLines = autoSplit(treatmentText, contentWidth - 15);
-    const treatmentHeight = Math.max(25, 15 + treatmentLines.length * 4.5);
-    
-    const pageCheck2 = checkNewPage(doc, yPos, treatmentHeight, pageHeight, margin, pageWidth, pageNum);
-    yPos = pageCheck2.yPos;
-    pageNum = pageCheck2.pageNum;
-    
-    doc.setFillColor(250, 245, 255);
-    doc.roundedRect(margin, yPos, contentWidth, treatmentHeight, 3, 3, 'F');
-    
-    doc.setFillColor(168, 85, 247);
-    doc.roundedRect(margin, yPos, 4, treatmentHeight, 2, 2, 'F');
-    
-    doc.setFontSize(11);
-    doc.setTextColor(107, 33, 168);
-    doc.text('治疗原则', margin + 8, yPos + 7);
-    
-    doc.setFontSize(8);
-    doc.setTextColor(55, 65, 81);
-    
-    treatmentLines.forEach((line, index) => {
-      doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
-    });
-    
-    yPos += treatmentHeight + 6;
+    if (diagnosis.treatment_principle) {
+      const treatmentText = diagnosis.treatment_principle;
+      const treatmentLines = autoSplit(treatmentText, contentWidth - 15);
+      const treatmentHeight = Math.max(25, 15 + treatmentLines.length * 4.5);
+      
+      const pageCheck2 = checkNewPage(doc, yPos, treatmentHeight, pageHeight, margin, pageWidth, pageNum);
+      yPos = pageCheck2.yPos;
+      pageNum = pageCheck2.pageNum;
+      
+      doc.setFillColor(250, 245, 255);
+      doc.roundedRect(margin, yPos, contentWidth, treatmentHeight, 3, 3, 'F');
+      
+      doc.setFillColor(168, 85, 247);
+      doc.roundedRect(margin, yPos, 4, treatmentHeight, 2, 2, 'F');
+      
+      doc.setFontSize(11);
+      doc.setTextColor(107, 33, 168);
+      doc.text('治疗原则', margin + 8, yPos + 7);
+      
+      doc.setFontSize(8);
+      doc.setTextColor(55, 65, 81);
+      
+      treatmentLines.forEach((line, index) => {
+        doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
+      });
+      
+      yPos += treatmentHeight + 6;
+    }
     
     // ==================== 生活调理 ====================
-    const lifestyleText = diagnosis.lifestyle_advice || '暂无';
-    const lifestyleLines = autoSplit(lifestyleText, contentWidth - 15);
-    const lifestyleHeight = Math.max(25, 15 + lifestyleLines.length * 4.5);
-    
-    const pageCheck3 = checkNewPage(doc, yPos, lifestyleHeight, pageHeight, margin, pageWidth, pageNum);
-    yPos = pageCheck3.yPos;
-    pageNum = pageCheck3.pageNum;
-    
-    doc.setFillColor(255, 251, 235);
-    doc.roundedRect(margin, yPos, contentWidth, lifestyleHeight, 3, 3, 'F');
-    
-    doc.setFillColor(245, 158, 11);
-    doc.roundedRect(margin, yPos, 4, lifestyleHeight, 2, 2, 'F');
-    
-    doc.setFontSize(11);
-    doc.setTextColor(146, 64, 14);
-    doc.text('生活调理', margin + 8, yPos + 7);
-    
-    doc.setFontSize(8);
-    doc.setTextColor(55, 65, 81);
-    
-    lifestyleLines.forEach((line, index) => {
-      doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
-    });
-    
-    yPos += lifestyleHeight + 6;
+    if (diagnosis.lifestyle_advice) {
+      const lifestyleText = diagnosis.lifestyle_advice;
+      const lifestyleLines = autoSplit(lifestyleText, contentWidth - 15);
+      const lifestyleHeight = Math.max(25, 15 + lifestyleLines.length * 4.5);
+      
+      const pageCheck3 = checkNewPage(doc, yPos, lifestyleHeight, pageHeight, margin, pageWidth, pageNum);
+      yPos = pageCheck3.yPos;
+      pageNum = pageCheck3.pageNum;
+      
+      doc.setFillColor(255, 251, 235);
+      doc.roundedRect(margin, yPos, contentWidth, lifestyleHeight, 3, 3, 'F');
+      
+      doc.setFillColor(245, 158, 11);
+      doc.roundedRect(margin, yPos, 4, lifestyleHeight, 2, 2, 'F');
+      
+      doc.setFontSize(11);
+      doc.setTextColor(146, 64, 14);
+      doc.text('生活调理', margin + 8, yPos + 7);
+      
+      doc.setFontSize(8);
+      doc.setTextColor(55, 65, 81);
+      
+      lifestyleLines.forEach((line, index) => {
+        doc.text(line, margin + 8, yPos + 14 + (index * 4.5));
+      });
+      
+      yPos += lifestyleHeight + 6;
+    }
     
     // ==================== 免责声明 ====================
     const disclaimerHeight = 18;
@@ -479,7 +521,7 @@ export const exportDiagnosis = async (diagnosis, patientInfo) => {
     });
     
     // ==================== 添加所有页的页脚 ====================
-    const totalPages = doc.internal.pages.length - 1; // 减去空白页
+    const totalPages = doc.internal.pages.length - 1;
     for (let i = 1; i <= totalPages; i++) {
       doc.setPage(i);
       drawFooter(doc, pageWidth, pageHeight, i);

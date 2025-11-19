@@ -1,7 +1,5 @@
 import { API_ENDPOINTS, decodeUTF8Base64, detectAudioFormat, createAudioURL } from '../utils';
 
-// ==================== API 服务类 ====================
-
 class APIService {
   constructor(baseUrl) {
     this.baseUrl = baseUrl;
@@ -69,6 +67,75 @@ class APIService {
     );
 
     return this.processResponse(response);
+  }
+
+  // ✅ 问诊中的舌诊分析（支持音频响应）
+  async analyzeTongue(imageBlob, patientId) {
+    console.log('='.repeat(60));
+    console.log('📸 前端：开始舌诊上传');
+    console.log('📋 患者ID:', patientId);
+    
+    if (!patientId) {
+      console.error('❌ 患者ID为空');
+      throw new Error('请先开始问诊后再上传舌诊图像');
+    }
+
+    const formData = new FormData();
+    formData.append('image', imageBlob, 'tongue.jpg');
+    formData.append('patient_id', patientId);
+    formData.append('response_format', 'audio'); // ✅ 明确请求音频格式
+    
+    console.log('✅ FormData准备完成，包含:');
+    console.log('  - image: tongue.jpg');
+    console.log('  - patient_id:', patientId);
+    console.log('  - response_format: audio');
+
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.TONGUE_ANALYZE}`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    console.log('📡 收到响应，状态码:', response.status);
+
+    if (!response.ok) {
+      console.error('❌ 响应错误:', response.status);
+      throw new Error(`舌诊分析失败: ${response.status}`);
+    }
+
+    // ✅ 检查响应类型
+    const contentType = response.headers.get('content-type');
+    console.log('📄 响应Content-Type:', contentType);
+    
+    if (contentType && contentType.includes('audio')) {
+      console.log('🎵 检测到音频响应，使用processResponse处理');
+      // ✅ 音频响应 - 使用统一的 processResponse 方法
+      const result = await this.processResponse(response);
+      console.log('✅ 音频响应处理完成');
+      console.log('  - audioUrl:', result.audioUrl ? '✓' : '✗');
+      console.log('  - doctor_next_question:', result.responseData?.doctor_next_question?.substring(0, 50) + '...');
+      console.log('  - audio_duration:', result.responseData?.audio_duration);
+      console.log('='.repeat(60));
+      return result;
+    } else {
+      console.log('📝 检测到JSON响应，解析JSON');
+      // JSON响应（降级）
+      const result = await response.json();
+      console.log('✅ JSON响应解析完成');
+      console.log('  - success:', result.success);
+      console.log('  - doctor_next_question:', result.doctor_next_question?.substring(0, 50) + '...');
+      console.log('='.repeat(60));
+      
+      if (!result.success) {
+        throw new Error(result.error || '舌诊分析失败');
+      }
+
+      // 返回和音频响应一致的格式
+      return {
+        audioUrl: null,
+        responseData: result,
+        finalBlob: null
+      };
+    }
   }
 }
 

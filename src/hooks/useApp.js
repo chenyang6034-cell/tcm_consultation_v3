@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import APIService from '../services/api';
 import { loadSettings, saveSettings, createAudioURL } from '../utils';
+import { useTongue } from './useTongue';
 
 export const useApp = () => {
   // ==================== 状态管理 ====================
@@ -15,6 +16,15 @@ export const useApp = () => {
   const [showSidebar, setShowSidebar] = useState(true);
 
   const apiServiceRef = useRef(new APIService(settings.apiUrl));
+
+  // 舌诊相关
+  const {
+    tongueData,
+    tongueImage,
+    isUploading,
+    uploadTongueImage,
+    clearTongueData
+  } = useTongue(apiServiceRef.current);
 
   // ==================== 副作用 ====================
   useEffect(() => {
@@ -33,6 +43,67 @@ export const useApp = () => {
   // ==================== 辅助函数 ====================
   const addMessage = (message) => {
     setMessages(prev => [...prev, { ...message, id: Date.now() + Math.random() }]);
+  };
+
+  // ==================== 舌诊处理 ====================
+  const handleTongueUpload = async (imageBlob) => {
+    // 检查是否已开始会话
+    if (!sessionStarted || !patientId) {
+      alert('请先开始问诊后再上传舌诊图像');
+      throw new Error('请先开始问诊后再上传舌诊图像');
+    }
+
+    console.log('📤 handleTongueUpload: 开始处理舌诊上传');
+
+    try {
+      const result = await uploadTongueImage(imageBlob, patientId);
+      console.log('✅ handleTongueUpload: uploadTongueImage 返回结果:', result);
+      
+      // 添加系统消息
+      addMessage({
+        text: '🔸 舌诊照片已上传，分析完成',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+
+      // 如果后端返回了下一个问题和音频，添加到消息中
+      if (result.responseData?.doctor_next_question) {
+        console.log('💬 添加医生回复消息');
+        console.log('  - 文本:', result.responseData.doctor_next_question.substring(0, 50) + '...');
+        console.log('  - 音频URL:', result.audioUrl ? '✓' : '✗');
+        console.log('  - 音频时长:', result.responseData.audio_duration);
+        
+        setTimeout(() => {
+          addMessage({
+            text: result.responseData.doctor_next_question,
+            isDoctor: true,
+            timestamp: new Date(),
+            audioUrl: result.audioUrl,
+            audioInfo: result.finalBlob ? {
+              duration: result.responseData.audio_duration || 0,
+              size: result.finalBlob.size
+            } : undefined
+          });
+        }, 500);
+      }
+
+      // 返回格式与其他音频响应一致
+      const returnValue = { 
+        audioUrl: result.audioUrl, 
+        shouldAutoPlay: settings.autoPlay 
+      };
+      
+      console.log('✅ handleTongueUpload: 返回结果');
+      console.log('  - audioUrl:', returnValue.audioUrl ? '✓' : '✗');
+      console.log('  - shouldAutoPlay:', returnValue.shouldAutoPlay);
+      
+      return returnValue;
+    } catch (error) {
+      console.error('❌ handleTongueUpload: 失败:', error);
+      alert('舌诊上传失败: ' + error.message);
+      throw error;
+    }
   };
 
   // ==================== 核心业务逻辑 ====================
@@ -180,6 +251,9 @@ export const useApp = () => {
     settings,
     showSettings,
     showSidebar,
+    tongueData,
+    tongueImage,
+    isUploading,
     
     // 操作
     setShowLanding,
@@ -188,6 +262,8 @@ export const useApp = () => {
     updateSettings,
     handleStartConversation,
     handleSendMessage,
-    handleGetDiagnosis
+    handleGetDiagnosis,
+    handleTongueUpload,
+    clearTongueData
   };
 };
