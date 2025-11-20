@@ -10,19 +10,14 @@ const Sidebar = ({
   onTongueCapture,
   onTongueUpload 
 }) => {
-  const [activeTab, setActiveTab] = useState('diagnosis');
+  // ✅ 修改默认标签页为 'tongue'（舌诊）
+  const [activeTab, setActiveTab] = useState('tongue');
 
   return (
     <div className="sidebar">
-      {/* Tab 切换 */}
+      {/* Tab 切换 - 调整顺序，舌诊在前 */}
       <div className="sidebar-tabs">
-        <button
-          className={`sidebar-tab ${activeTab === 'diagnosis' ? 'active' : ''}`}
-          onClick={() => setActiveTab('diagnosis')}
-        >
-          <FileText size={18} />
-          <span>问诊报告</span>
-        </button>
+        {/* ✅ 舌诊标签页放在第一位 */}
         <button
           className={`sidebar-tab ${activeTab === 'tongue' ? 'active' : ''}`}
           onClick={() => setActiveTab('tongue')}
@@ -33,19 +28,28 @@ const Sidebar = ({
             <span className="tab-badge">需问诊</span>
           )}
         </button>
+        
+        {/* ✅ 问诊报告标签页放在第二位 */}
+        <button
+          className={`sidebar-tab ${activeTab === 'diagnosis' ? 'active' : ''}`}
+          onClick={() => setActiveTab('diagnosis')}
+        >
+          <FileText size={18} />
+          <span>问诊报告</span>
+        </button>
       </div>
 
-      {/* 内容区域 */}
+      {/* 内容区域 - 根据activeTab显示对应内容 */}
       <div className="sidebar-content-wrapper">
-        {activeTab === 'diagnosis' ? (
-          <Diagnosis diagnosis={diagnosis} tongueData={tongueData} />
-        ) : (
+        {activeTab === 'tongue' ? (
           <TongueDiagnosis 
             tongueData={tongueData}
             sessionStarted={sessionStarted}
             onCapture={onTongueCapture}
             onUpload={onTongueUpload}
           />
+        ) : (
+          <Diagnosis diagnosis={diagnosis} tongueData={tongueData} />
         )}
       </div>
     </div>
