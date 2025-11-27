@@ -8,7 +8,6 @@ import Sidebar from './components/Sidebar';
 import Settings from './components/Settings';
 
 function App() {
-  // ==================== 主应用逻辑 ====================
   const {
     showLanding,
     messages,
@@ -21,6 +20,13 @@ function App() {
     tongueData,
     tongueImage,
     isUploading,
+    pulseData,           // ← 新增
+    recordingId,         // ← 新增
+    isConnected,         // ← 新增
+    isRecording,         // ← 新增
+    isAnalyzing,         // ← 新增
+    waveformData,        // ← 新增
+    recordingTime,       // ← 新增
     setShowLanding,
     setShowSettings,
     setShowSidebar,
@@ -28,12 +34,17 @@ function App() {
     handleStartConversation,
     handleSendMessage,
     handleTongueUpload,
-    clearTongueData
+    clearTongueData,
+    handlePulseConnect,      // ← 新增
+    handlePulseDisconnect,   // ← 新增
+    handlePulseStart,        // ← 新增
+    handlePulseStop,         // ← 新增
+    handlePulseAnalyze,      // ← 新增
+    clearPulseData           // ← 新增
   } = useApp();
 
-  // ==================== 音频功能 ====================
   const {
-    isRecording,
+    isRecording: isAudioRecording,
     audioBlob,
     startRecording,
     stopRecording,
@@ -47,7 +58,6 @@ function App() {
     autoPlay
   } = useAudioPlayer();
 
-  // ==================== 事件处理 ====================
   const handleRecord = async () => {
     stop();
     await startRecording();
@@ -73,42 +83,46 @@ function App() {
     console.log('舌诊图片已捕获');
   };
 
-  // 舌诊上传包装函数 - 处理自动播放
   const handleTongueUploadWithAutoPlay = async (imageBlob) => {
     try {
-      console.log('🎯 App: 调用 handleTongueUpload');
       const result = await handleTongueUpload(imageBlob);
-      console.log('🎯 App: handleTongueUpload 返回:', result);
       
-      // 如果返回了音频且开启了自动播放，则播放
       if (result?.shouldAutoPlay && result?.audioUrl) {
-        console.log('🔊 App: 触发自动播放');
         setTimeout(() => {
           autoPlay(result.audioUrl);
         }, 800);
-      } else {
-        console.log('🔇 App: 不播放音频');
-        console.log('  - shouldAutoPlay:', result?.shouldAutoPlay);
-        console.log('  - audioUrl:', result?.audioUrl ? '存在' : '不存在');
       }
       
       return result;
     } catch (error) {
-      console.error('❌ App: 舌诊上传失败:', error);
-      // 错误已在 handleTongueUpload 中处理
+      console.error('❌ 舌诊上传失败:', error);
       throw error;
     }
   };
 
-  // ==================== 渲染落地页 ====================
+  // 脉诊分析带自动播放
+  const handlePulseAnalyzeWithAutoPlay = async () => {
+    try {
+      const result = await handlePulseAnalyze();
+      
+      if (result?.shouldAutoPlay && result?.audioUrl) {
+        setTimeout(() => {
+          autoPlay(result.audioUrl);
+        }, 800);
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('❌ 脉诊分析失败:', error);
+    }
+  };
+
   if (showLanding) {
     return <Landing onEnter={() => setShowLanding(false)} />;
   }
 
-  // ==================== 渲染主应用 ====================
   return (
     <div className="app-container">
-      {/* 头部 */}
       <header className="header">
         <div className="header-content">
           <div className="header-left">
@@ -144,15 +158,13 @@ function App() {
         </div>
       </header>
 
-      {/* 主内容区 */}
       <main className="main-content">
-        {/* 聊天区域 */}
         <Chat
           messages={messages}
           isLoading={isLoading}
           sessionStarted={sessionStarted}
           showTimestamp={settings.showTimestamp}
-          isRecording={isRecording}
+          isRecording={isAudioRecording}
           audioBlob={audioBlob}
           playingId={playingId}
           onStartRecording={handleRecord}
@@ -162,19 +174,29 @@ function App() {
           onTogglePlay={handleTogglePlay}
         />
 
-        {/* 侧边栏(包含舌诊和诊断) */}
         {showSidebar && (
           <Sidebar
             diagnosis={diagnosis}
             tongueData={tongueData}
+            pulseData={pulseData}
+            isConnected={isConnected}
+            isRecording={isRecording}
+            isAnalyzing={isAnalyzing}
+            waveformData={waveformData}
+            recordingTime={recordingTime}
+            recordingId={recordingId}
             sessionStarted={sessionStarted}
             onTongueCapture={handleTongueCapture}
             onTongueUpload={handleTongueUploadWithAutoPlay}
+            onPulseConnect={handlePulseConnect}
+            onPulseDisconnect={handlePulseDisconnect}
+            onPulseStart={handlePulseStart}
+            onPulseStop={handlePulseStop}
+            onPulseAnalyze={handlePulseAnalyzeWithAutoPlay}
           />
         )}
       </main>
 
-      {/* 设置弹窗 */}
       <Settings
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
@@ -182,7 +204,6 @@ function App() {
         onUpdate={updateSettings}
       />
 
-      {/* 返回按钮 */}
       <button 
         onClick={() => setShowLanding(true)} 
         className="back-to-top-button"

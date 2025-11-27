@@ -69,7 +69,7 @@ class APIService {
     return this.processResponse(response);
   }
 
-  // ✅ 问诊中的舌诊分析（支持音频响应）
+  // 舌诊分析
   async analyzeTongue(imageBlob, patientId) {
     console.log('='.repeat(60));
     console.log('📸 前端：开始舌诊上传');
@@ -83,13 +83,8 @@ class APIService {
     const formData = new FormData();
     formData.append('image', imageBlob, 'tongue.jpg');
     formData.append('patient_id', patientId);
-    formData.append('response_format', 'audio'); // ✅ 明确请求音频格式
+    formData.append('response_format', 'audio');
     
-    console.log('✅ FormData准备完成，包含:');
-    console.log('  - image: tongue.jpg');
-    console.log('  - patient_id:', patientId);
-    console.log('  - response_format: audio');
-
     const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.TONGUE_ANALYZE}`, {
       method: 'POST',
       body: formData,
@@ -98,44 +93,171 @@ class APIService {
     console.log('📡 收到响应，状态码:', response.status);
 
     if (!response.ok) {
-      console.error('❌ 响应错误:', response.status);
       throw new Error(`舌诊分析失败: ${response.status}`);
     }
 
-    // ✅ 检查响应类型
     const contentType = response.headers.get('content-type');
-    console.log('📄 响应Content-Type:', contentType);
     
     if (contentType && contentType.includes('audio')) {
-      console.log('🎵 检测到音频响应，使用processResponse处理');
-      // ✅ 音频响应 - 使用统一的 processResponse 方法
       const result = await this.processResponse(response);
-      console.log('✅ 音频响应处理完成');
-      console.log('  - audioUrl:', result.audioUrl ? '✓' : '✗');
-      console.log('  - doctor_next_question:', result.responseData?.doctor_next_question?.substring(0, 50) + '...');
-      console.log('  - audio_duration:', result.responseData?.audio_duration);
       console.log('='.repeat(60));
       return result;
     } else {
-      console.log('📝 检测到JSON响应，解析JSON');
-      // JSON响应（降级）
       const result = await response.json();
-      console.log('✅ JSON响应解析完成');
-      console.log('  - success:', result.success);
-      console.log('  - doctor_next_question:', result.doctor_next_question?.substring(0, 50) + '...');
-      console.log('='.repeat(60));
       
       if (!result.success) {
         throw new Error(result.error || '舌诊分析失败');
       }
 
-      // 返回和音频响应一致的格式
       return {
         audioUrl: null,
         responseData: result,
         finalBlob: null
       };
     }
+  }
+
+  // ==================== 脉诊相关API ====================
+
+  // 连接脉诊设备
+  async connectPulseDevice() {
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_CONNECT}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (!response.ok) {
+      throw new Error('设备连接失败');
+    }
+
+    return await response.json();
+  }
+
+  // 断开脉诊设备
+  async disconnectPulseDevice() {
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_DISCONNECT}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (!response.ok) {
+      throw new Error('设备断开失败');
+    }
+
+    return await response.json();
+  }
+
+  // 开始脉诊录制
+  async startPulseRecording(patientId, duration = 60) {
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_START}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ patient_id: patientId, duration })
+    });
+
+    if (!response.ok) {
+      throw new Error('开始录制失败');
+    }
+
+    return await response.json();
+  }
+
+  // 停止脉诊录制
+  async stopPulseRecording() {
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_STOP}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (!response.ok) {
+      throw new Error('停止录制失败');
+    }
+
+    return await response.json();
+  }
+
+  // 获取录制状态
+  async getPulseRecordingStatus() {
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_STATUS}`, {
+      method: 'GET'
+    });
+
+    if (!response.ok) {
+      throw new Error('获取录制状态失败');
+    }
+
+    return await response.json();
+  }
+
+  // 分析脉诊数据 - 修复版本
+  async analyzePulseData(patientId, recordingId) {
+    console.log('='.repeat(60));
+    console.log('📊 前端：开始脉诊分析');
+    console.log('📋 患者ID:', patientId);
+    console.log('🎵 录制ID:', recordingId);
+
+    const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.PULSE_ANALYZE}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        patient_id: patientId, 
+        recording_id: recordingId 
+      })
+    });
+
+    console.log('📡 收到响应，状态码:', response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ 脉诊分析失败:', errorText);
+      throw new Error(`脉诊分析失败: ${response.status}`);
+    }
+
+    const contentType = response.headers.get('content-type');
+    console.log('📦 响应类型:', contentType);
+
+    // 检查是否返回音频响应
+    if (contentType && contentType.includes('audio')) {
+      console.log('🔊 收到音频响应，使用 processResponse 处理');
+      const result = await this.processResponse(response);
+      console.log('✅ 音频响应处理完成');
+      console.log('='.repeat(60));
+      return result;
+    } else {
+      // JSON 响应
+      console.log('📄 收到 JSON 响应');
+      const result = await response.json();
+      console.log('📊 响应数据:', result);
+      console.log('='.repeat(60));
+      
+      // 返回统一格式
+      return {
+        audioUrl: null,
+        responseData: result,
+        finalBlob: null
+      };
+    }
+  }
+
+  // 获取波形数据
+  async getPulseWaveform(recordingId, startTime, endTime) {
+    let url = `${this.baseUrl}${API_ENDPOINTS.PULSE_WAVEFORM.replace(':recording_id', recordingId)}`;
+    
+    const params = new URLSearchParams();
+    if (startTime !== undefined) params.append('start_time', startTime);
+    if (endTime !== undefined) params.append('end_time', endTime);
+    
+    if (params.toString()) {
+      url += '?' + params.toString();
+    }
+
+    const response = await fetch(url, { method: 'GET' });
+
+    if (!response.ok) {
+      throw new Error('获取波形数据失败');
+    }
+
+    return await response.json();
   }
 }
 

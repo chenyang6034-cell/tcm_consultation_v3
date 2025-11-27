@@ -18,7 +18,16 @@ export const API_ENDPOINTS = {
   START: '/api/v2/conversation/start',
   PROCESS: '/api/v2/conversation/process',
   DIAGNOSIS: '/api/v2/conversation/diagnosis',
-  TONGUE_ANALYZE: '/api/tongue/analyze'
+  TONGUE_ANALYZE: '/api/tongue/analyze',
+  
+  // 脉诊端点
+  PULSE_CONNECT: '/api/pulse/device/connect',
+  PULSE_DISCONNECT: '/api/pulse/device/disconnect',
+  PULSE_START: '/api/pulse/recording/start',
+  PULSE_STOP: '/api/pulse/recording/stop',
+  PULSE_STATUS: '/api/pulse/recording/status',
+  PULSE_ANALYZE: '/api/pulse/analyze',
+  PULSE_WAVEFORM: '/api/pulse/waveform/:recording_id'
 };
 
 // ==================== 格式化函数 ====================

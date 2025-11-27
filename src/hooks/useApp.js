@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import APIService from '../services/api';
 import { loadSettings, saveSettings, createAudioURL } from '../utils';
 import { useTongue } from './useTongue';
+import { usePulse } from './usePulse';
 
 export const useApp = () => {
   // ==================== 状态管理 ====================
@@ -26,6 +27,23 @@ export const useApp = () => {
     clearTongueData
   } = useTongue(apiServiceRef.current);
 
+  // ==================== 脉诊相关 ====================
+  const {
+    pulseData,
+    recordingId,
+    isConnected,
+    isRecording,
+    isAnalyzing,
+    waveformData,
+    recordingTime,
+    connectDevice,
+    disconnectDevice,
+    startRecording,
+    stopRecording,
+    analyzePulse,
+    clearPulseData
+  } = usePulse(apiServiceRef.current);
+
   // ==================== 副作用 ====================
   useEffect(() => {
     apiServiceRef.current.setBaseUrl(settings.apiUrl);
@@ -47,33 +65,22 @@ export const useApp = () => {
 
   // ==================== 舌诊处理 ====================
   const handleTongueUpload = async (imageBlob) => {
-    // 检查是否已开始会话
     if (!sessionStarted || !patientId) {
       alert('请先开始问诊后再上传舌诊图像');
       throw new Error('请先开始问诊后再上传舌诊图像');
     }
 
-    console.log('📤 handleTongueUpload: 开始处理舌诊上传');
-
     try {
       const result = await uploadTongueImage(imageBlob, patientId);
-      console.log('✅ handleTongueUpload: uploadTongueImage 返回结果:', result);
       
-      // 添加系统消息
       addMessage({
-        text: '🔸 舌诊照片已上传，分析完成',
+        text: '📸 舌诊照片已上传，分析完成',
         isDoctor: true,
         timestamp: new Date(),
         isSystem: true
       });
 
-      // 如果后端返回了下一个问题和音频，添加到消息中
       if (result.responseData?.doctor_next_question) {
-        console.log('💬 添加医生回复消息');
-        console.log('  - 文本:', result.responseData.doctor_next_question.substring(0, 50) + '...');
-        console.log('  - 音频URL:', result.audioUrl ? '✓' : '✗');
-        console.log('  - 音频时长:', result.responseData.audio_duration);
-        
         setTimeout(() => {
           addMessage({
             text: result.responseData.doctor_next_question,
@@ -88,21 +95,132 @@ export const useApp = () => {
         }, 500);
       }
 
-      // 返回格式与其他音频响应一致
-      const returnValue = { 
+      return { 
         audioUrl: result.audioUrl, 
         shouldAutoPlay: settings.autoPlay 
       };
-      
-      console.log('✅ handleTongueUpload: 返回结果');
-      console.log('  - audioUrl:', returnValue.audioUrl ? '✓' : '✗');
-      console.log('  - shouldAutoPlay:', returnValue.shouldAutoPlay);
-      
-      return returnValue;
     } catch (error) {
       console.error('❌ handleTongueUpload: 失败:', error);
       alert('舌诊上传失败: ' + error.message);
       throw error;
+    }
+  };
+
+  // ==================== 脉诊处理（修复版本）====================
+  const handlePulseConnect = async () => {
+    if (!sessionStarted) {
+      alert('请先开始问诊');
+      return;
+    }
+
+    try {
+      await connectDevice();
+      addMessage({
+        text: '✅ 脉诊设备已连接',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+    } catch (error) {
+      alert('设备连接失败: ' + error.message);
+    }
+  };
+
+  const handlePulseDisconnect = async () => {
+    try {
+      await disconnectDevice();
+      addMessage({
+        text: '🔌 脉诊设备已断开',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+    } catch (error) {
+      console.error('设备断开失败:', error);
+    }
+  };
+
+  const handlePulseStart = async () => {
+    if (!sessionStarted || !patientId) {
+      alert('请先开始问诊');
+      return;
+    }
+
+    try {
+      await startRecording(patientId, 60);
+      addMessage({
+        text: '🎙️ 脉诊录制已开始，请保持放松',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+    } catch (error) {
+      alert('开始录制失败: ' + error.message);
+    }
+  };
+
+  const handlePulseStop = async () => {
+    try {
+      await stopRecording();
+      addMessage({
+        text: '⏹️ 脉诊录制已完成',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+    } catch (error) {
+      alert('停止录制失败: ' + error.message);
+    }
+  };
+
+  const handlePulseAnalyze = async () => {
+    if (!patientId || !recordingId) {
+      alert('缺少必要参数');
+      return;
+    }
+
+    try {
+      console.log('🔍 开始脉诊分析...');
+      const result = await analyzePulse(patientId, recordingId);
+      
+      console.log('📦 handlePulseAnalyze 收到结果:', result);
+      
+      addMessage({
+        text: '📊 脉诊分析完成',
+        isDoctor: true,
+        timestamp: new Date(),
+        isSystem: true
+      });
+
+      // 检查是否有医生的下一个问题
+      const responseData = result.responseData || result;
+      
+      if (responseData.doctor_next_question) {
+        console.log('💬 找到医生回复:', responseData.doctor_next_question);
+        
+        setTimeout(() => {
+          addMessage({
+            text: responseData.doctor_next_question,
+            isDoctor: true,
+            timestamp: new Date(),
+            audioUrl: result.audioUrl,
+            audioInfo: result.finalBlob ? {
+              duration: responseData.audio_duration || 0,
+              size: result.finalBlob.size
+            } : undefined
+          });
+        }, 500);
+
+        return { 
+          audioUrl: result.audioUrl, 
+          shouldAutoPlay: settings.autoPlay 
+        };
+      } else {
+        console.log('ℹ️ 没有医生回复，仅显示分析结果');
+      }
+    } catch (error) {
+      console.error('❌ handlePulseAnalyze 失败:', error);
+      alert('脉诊分析失败: ' + error.message);
     }
   };
 
@@ -251,9 +369,20 @@ export const useApp = () => {
     settings,
     showSettings,
     showSidebar,
+    
+    // 舌诊
     tongueData,
     tongueImage,
     isUploading,
+    
+    // 脉诊
+    pulseData,
+    recordingId,
+    isConnected,
+    isRecording,
+    isAnalyzing,
+    waveformData,
+    recordingTime,
     
     // 操作
     setShowLanding,
@@ -263,7 +392,17 @@ export const useApp = () => {
     handleStartConversation,
     handleSendMessage,
     handleGetDiagnosis,
+    
+    // 舌诊操作
     handleTongueUpload,
-    clearTongueData
+    clearTongueData,
+    
+    // 脉诊操作
+    handlePulseConnect,
+    handlePulseDisconnect,
+    handlePulseStart,
+    handlePulseStop,
+    handlePulseAnalyze,
+    clearPulseData
   };
 };
