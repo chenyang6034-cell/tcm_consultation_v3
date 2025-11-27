@@ -294,6 +294,7 @@ export const exportDiagnosis = async (diagnosis, patientInfo, tongueData) => {
       // 创建一个处理后的患者信息副本
       const processedPatientInfo = { ...patientInfo };
       delete processedPatientInfo.tongue_analysis;  // ← 加这一行
+      delete processedPatientInfo.pulse_analysis;   // ← 加这一行
       
       // 如果有舌诊数据，将其整合到舌象字段中
       if (tongueData && tongueData.tcm_description) {
