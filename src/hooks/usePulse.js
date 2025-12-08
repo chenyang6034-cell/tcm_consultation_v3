@@ -110,13 +110,47 @@ export const usePulse = (apiService) => {
         // 新增：设置自动停止定时器（在 duration 秒后自动停止录制）
         autoStopTimerRef.current = setTimeout(async () => {
           console.log('⏰ 录制时间到，自动停止录制');
-          try {
-            await apiService.stopPulseRecording();
-            setIsRecording(false);
-            clearTimers();
-            console.log('✅ 自动停止录制成功');
-          } catch (error) {
-            console.error('❌ 自动停止录制失败:', error);
+          
+          // 先清理定时器，避免重复触发
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+          if (pollingRef.current) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+          }
+          
+          const maxRetries = 3;
+          let retryCount = 0;
+          let stopSuccess = false;
+          
+          // 重试机制
+          while (retryCount < maxRetries && !stopSuccess) {
+            try {
+              console.log(`🔄 尝试停止录制 (${retryCount + 1}/${maxRetries})...`);
+              await apiService.stopPulseRecording();
+              stopSuccess = true;
+              console.log('✅ 自动停止录制成功');
+            } catch (error) {
+              retryCount++;
+              console.error(`❌ 停止录制失败 (${retryCount}/${maxRetries}):`, error);
+              
+              if (retryCount < maxRetries) {
+                // 等待一段时间后重试（指数退避）
+                const delay = Math.min(1000 * Math.pow(2, retryCount - 1), 5000);
+                console.log(`⏳ ${delay}ms 后重试...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+          }
+          
+          // 无论成功与否，都强制更新前端状态，确保用户可以继续操作
+          setIsRecording(false);
+          console.log('📍 前端录制状态已重置');
+          
+          if (!stopSuccess) {
+            console.warn('⚠️ 停止录制API调用失败，但前端状态已重置，用户可以继续操作');
           }
         }, duration * 1000);
 
